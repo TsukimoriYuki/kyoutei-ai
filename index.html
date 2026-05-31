@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>競艇予想 — KYOTEI AI</title>
+<style>
+  :root{
+    --accent:#0071e3; --accent-press:#0058b8;
+    --gold:#bf9000; --good:#1d8c3e; --bad:#d92c20;
+    --c1:#ffffff;--c2:#1d1d1f;--c3:#d6182b;--c4:#0a7d8c;--c5:#e6b400;--c6:#1f9d55;
+  }
+  [data-theme="light"]{
+    --bg:#fbfbfd; --band:#f5f5f7; --card:#ffffff; --txt:#1d1d1f; --muted:#6e6e73;
+    --line:#e3e3e6; --line2:#d2d2d7; --shadow:0 4px 24px rgba(0,0,0,.06); --hover:#f5f5f7;
+    --navbg:rgba(251,251,253,.72); --field:#f5f5f7;
+  }
+  [data-theme="dark"]{
+    --bg:#000000; --band:#0a0a0a; --card:#1c1c1e; --txt:#f5f5f7; --muted:#86868b;
+    --line:#2a2a2c; --line2:#38383a; --shadow:0 4px 30px rgba(0,0,0,.5); --hover:#2a2a2c;
+    --navbg:rgba(0,0,0,.6); --field:#2a2a2c;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:64px}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",
+      "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.5;
+    transition:background .4s,color .4s}
+  /* ───── nav ───── */
+  nav{position:sticky;top:0;z-index:100;height:52px;display:flex;align-items:center;justify-content:center;
+    gap:34px;background:var(--navbg);backdrop-filter:saturate(180%) blur(20px);
+    -webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
+  nav .brand{font-weight:700;letter-spacing:-.01em;font-size:1.02rem}
+  nav a{color:var(--txt);text-decoration:none;font-size:.84rem;opacity:.82;transition:.2s}
+  nav a:hover{opacity:1;color:var(--accent)}
+  .theme-btn{position:absolute;right:18px;background:none;border:none;cursor:pointer;font-size:1.1rem;padding:6px;border-radius:50%;color:var(--txt)}
+  .theme-btn:hover{background:var(--hover)}
+  /* ───── hero ───── */
+  .hero{text-align:center;padding:96px 22px 70px}
+  .hero h1{font-size:clamp(2.6rem,7vw,4.5rem);font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.05;
+    background:linear-gradient(180deg,var(--txt),var(--muted));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{font-size:clamp(1.05rem,2.5vw,1.5rem);color:var(--muted);margin:20px auto 0;max-width:640px;font-weight:400}
+  .hero .pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+  .hero .pill{font-size:.8rem;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);
+    padding:7px 16px;border-radius:980px;font-weight:600}
+  /* ───── sections ───── */
+  .section{padding:84px 22px}
+  .section.band{background:var(--band)}
+  .container{max-width:1000px;margin:0 auto}
+  .eyebrow{color:var(--accent);font-weight:700;font-size:.82rem;letter-spacing:.02em;text-align:center}
+  .section h2{font-size:clamp(1.9rem,4.5vw,2.9rem);font-weight:700;letter-spacing:-.02em;text-align:center;
+    margin:8px 0 6px}
+  .section .lead{text-align:center;color:var(--muted);font-size:clamp(1rem,2vw,1.18rem);max-width:600px;
+    margin:0 auto 40px}
+  /* reveal */
+  .reveal{opacity:0;transform:translateY(28px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  /* card / panel */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:var(--shadow)}
+  .controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:128px}
+  label{font-size:.72rem;color:var(--muted);font-weight:600}
+  select,input{font-size:.95rem;padding:11px 13px;border-radius:12px;border:1px solid var(--line2);
+    background:var(--field);color:var(--txt);font-family:inherit;-webkit-appearance:none;appearance:none}
+  select:focus,input:focus{outline:2px solid var(--accent);border-color:transparent}
+  .btn{font-size:.95rem;padding:11px 24px;border-radius:980px;border:none;background:var(--accent);color:#fff;
+    font-weight:600;cursor:pointer;transition:.2s;font-family:inherit}
+  .btn:hover{background:var(--accent-press);transform:translateY(-1px)}
+  .btn:active{transform:none}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line2)}
+  .btn.ghost:hover{background:var(--hover)}
+  .status{font-size:.82rem;color:var(--muted);margin-top:14px;min-height:1em}
+  .status.err{color:var(--bad)}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:4px;font-size:.86rem;color:var(--muted)}
+  .meta b{color:var(--txt);font-weight:600}
+  .cond{font-size:.8rem;color:var(--muted);margin-top:6px}
+  h3{font-size:1.15rem;font-weight:600;letter-spacing:-.01em;margin:28px 0 14px}
+  /* confidence */
+  .confbar{display:flex;align-items:center;gap:16px;margin-top:16px;padding:16px 18px;border-radius:16px;
+    background:var(--field);border:1px solid var(--line)}
+  .confmeter{flex:1;height:10px;border-radius:980px;background:var(--line2);overflow:hidden}
+  .confmeter>div{height:100%;border-radius:980px;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+  .confnum{font-size:1.7rem;font-weight:700;min-width:58px;text-align:right;letter-spacing:-.02em}
+  .conflvl{font-weight:700;padding:4px 14px;border-radius:980px;font-size:.82rem;white-space:nowrap}
+  .lv-high{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+  .lv-mid{background:color-mix(in srgb,var(--gold) 16%,transparent);color:var(--gold)}
+  .lv-low{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+  .skipbanner{margin-top:16px;padding:18px;border-radius:16px;background:color-mix(in srgb,var(--bad) 8%,transparent);
+    border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);color:var(--bad);font-weight:600;font-size:.94rem}
+  .skipbanner span{display:block;font-weight:400;font-size:.8rem;color:var(--muted);margin-top:5px}
+  .dim{opacity:.5;filter:grayscale(.3)}
+  /* ranking */
+  .rank{display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:16px;margin-bottom:9px;
+    background:var(--field);border:1px solid var(--line);position:relative;overflow:hidden}
+  .rank .bar{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 9%,transparent);z-index:0}
+  .rank>*{position:relative;z-index:1}
+  .pos{font-size:1.25rem;font-weight:700;width:30px;text-align:center;color:var(--muted)}
+  .pos.p1{color:var(--gold)} .pos.p2{color:#8a8a8e} .pos.p3{color:#b06a2c}
+  .boat{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:1.05rem;flex:0 0 auto}
+  .b1{background:var(--c1);color:#1d1d1f;border:1px solid var(--line2)}.b2{background:var(--c2);color:#fff}
+  .b3{background:var(--c3);color:#fff}.b4{background:var(--c4);color:#fff}
+  .b5{background:var(--c5);color:#1d1d1f}.b6{background:var(--c6);color:#fff}
+  .rinfo{flex:1;min-width:0}
+  .rname{font-weight:600;font-size:1rem}
+  .rsub{font-size:.74rem;color:var(--muted);margin-top:2px}
+  .score{text-align:right}
+  .score .num{font-size:1.3rem;font-weight:700;color:var(--accent);letter-spacing:-.02em}
+  .score .lbl{font-size:.64rem;color:var(--muted)}
+  .badge{display:inline-block;font-size:.62rem;padding:1px 7px;border-radius:6px;margin-left:7px;font-weight:700;color:#fff}
+  .A1{background:#7c3aed}.A2{background:#2563eb}.B1{background:#86868b}.B2{background:#aeaeb2}
+  /* buy set */
+  .setbox{background:var(--field);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:14px}
+  .setstats{display:flex;flex-wrap:wrap;gap:14px 30px;margin-bottom:16px}
+  .stat{display:flex;flex-direction:column}
+  .stat .k{font-size:.68rem;color:var(--muted)}
+  .stat .v{font-size:1.3rem;font-weight:700;letter-spacing:-.02em}
+  .stat .v.synth{color:var(--gold)} .stat .v.hit{color:var(--good)} .stat .v.ev{color:var(--accent)}
+  .combos{display:flex;flex-wrap:wrap;gap:8px}
+  .combo{background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:8px 12px;font-size:.86rem;
+    display:flex;align-items:center;gap:8px}
+  .combo .v{font-weight:700;letter-spacing:.03em;font-feature-settings:"tnum"}
+  .combo .o{font-size:.68rem;color:var(--muted)}
+  .combo .stk{font-size:.68rem;color:var(--accent);font-weight:600}
+  .copybtn{margin-top:14px}
+  /* best races grid */
+  .bestgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:8px}
+  .bestcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);
+    transition:transform .25s,box-shadow .25s}
+  .bestcard:hover{transform:translateY(-4px);box-shadow:0 12px 36px rgba(0,0,0,.10)}
+  .bestcard .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .bestcard .place{font-weight:700;font-size:1.05rem}
+  .bestcard .time{font-size:.74rem;color:var(--muted)}
+  .bestcard .buyline{font-feature-settings:"tnum";font-weight:700;font-size:1.2rem;margin:10px 0 4px;letter-spacing:.04em}
+  .bestcard .nm{font-size:.76rem;color:var(--muted)}
+  .miniconf{display:flex;align-items:center;gap:8px;margin-top:12px}
+  .miniconf .m{flex:1;height:7px;border-radius:980px;background:var(--line2);overflow:hidden}
+  .miniconf .m>div{height:100%}
+  /* table */
+  .tblwrap{overflow-x:auto;border-radius:16px;border:1px solid var(--line);margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:.82rem;min-width:600px}
+  th,td{padding:10px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:.7rem;background:var(--field);position:sticky;top:0}
+  tbody tr:last-child td{border-bottom:none}
+  td.name{text-align:left;font-weight:600}
+  tbody tr:hover td{background:var(--hover)}
+  .hit-row td{background:color-mix(in srgb,var(--good) 9%,transparent)}
+  .skip-row td{opacity:.45}
+  .pl-pos{color:var(--good);font-weight:700}.pl-neg{color:var(--bad);font-weight:700}
+  /* summary cards */
+  .sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:8px}
+  .sumcard{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center}
+  .sumcard .k{font-size:.7rem;color:var(--muted)}
+  .sumcard .v{font-size:1.5rem;font-weight:700;margin-top:4px;letter-spacing:-.02em}
+  .hint{font-size:.74rem;color:var(--muted);line-height:1.7;margin-top:14px}
+  .seg{display:inline-flex;background:var(--field);border:1px solid var(--line2);border-radius:980px;padding:3px}
+  .seg button{border:none;background:none;padding:7px 18px;border-radius:980px;font-size:.84rem;font-weight:600;
+    color:var(--muted);cursor:pointer;font-family:inherit;transition:.2s}
+  .seg button.on{background:var(--accent);color:#fff}
+  .hide{display:none}
+  .progress{height:5px;background:var(--line2);border-radius:980px;overflow:hidden;margin-top:14px}
+  .progress>div{height:100%;background:var(--accent);width:0;transition:.25s}
+  footer{text-align:center;font-size:.74rem;color:var(--muted);padding:50px 22px;line-height:1.8;
+    border-top:1px solid var(--line);background:var(--band)}
+  a{color:var(--accent)}
+  .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:var(--c2);color:#fff;padding:12px 22px;border-radius:980px;font-size:.86rem;font-weight:600;
+    transition:.3s;z-index:200;pointer-events:none}
+  [data-theme="dark"] .toast{background:#2c2c2e}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="brand">🚤 KYOTEI&nbsp;AI</span>
+  <a href="#predict-sec">予想</a>
+  <a href="#best-sec">鉄板レース</a>
+  <a href="#backtest-sec">結果検証</a>
+  <button class="theme-btn" id="themeBtn" title="テーマ切替">🌙</button>
+</nav>
+
+<section class="hero">
+  <h1>勝つための、<br>予想を。</h1>
+  <p class="sub">実出走表と直前情報をリアルタイム取得。独自スコアと合成オッズで、買うべきレースだけを。</p>
+  <div class="pills">
+    <span class="pill">直前情報を反映</span>
+    <span class="pill">合成オッズ買い目</span>
+    <span class="pill">自信度フィルタ</span>
+    <span class="pill">過去データで検証</span>
+  </div>
+</section>
+
+<!-- ===== 予想 ===== -->
+<section class="section" id="predict-sec">
+  <div class="container">
+    <div class="reveal">
+      <p class="eyebrow">PREDICT</p>
+      <h2>本日の予想</h2>
+      <p class="lead">レース場とレースを選ぶだけ。着順・信頼度・買い目を瞬時に。</p>
+    </div>
+    <div class="panel reveal">
+      <div class="controls">
+        <div class="field"><label for="stadium">レース場</label><select id="stadium"><option>読み込み中…</option></select></div>
+        <div class="field"><label for="race">レース</label><select id="race"><option>—</option></select></div>
+        <div class="field" style="flex:0 0 120px"><label for="betType">舟券種</label>
+          <select id="betType"><option value="trifecta">三連単</option><option value="trio">三連複</option>
+            <option value="exacta">二連単</option><option value="quinella">二連複</option></select></div>
+        <div class="field" style="flex:0 0 140px"><label for="target">目標合成オッズ</label>
+          <select id="target"><option value="1.3">1.3倍（堅実）</option><option value="2" selected>2.0倍（標準）</option>
+            <option value="3">3.0倍（やや攻め）</option><option value="5">5.0倍（高配当）</option></select></div>
+        <div class="field" style="flex:0 0 150px"><label for="minConf">自信度しきい値</label>
+          <select id="minConf"><option value="0">0（全レース）</option><option value="50">50以上</option>
+            <option value="60" selected>60以上</option><option value="70">70以上（厳選）</option></select></div>
+        <button class="btn" id="predict" disabled>予想する</button>
+      </div>
+      <div class="status" id="status">本日の出走表データを取得しています…</div>
+    </div>
+
+    <div class="panel reveal hide" id="result" style="margin-top:18px">
+      <div class="meta" id="raceMeta"></div>
+      <div class="cond" id="raceCond"></div>
+      <div id="confBox"></div>
+      <h3>🎯 予想着順</h3>
+      <div id="ranking"></div>
+      <h3>💰 合成オッズ買い目セット</h3>
+      <div id="buySet"></div>
+      <button class="btn ghost copybtn hide" id="copyBuy">📋 買い目をコピー</button>
+      <p class="hint" id="buyNote"></p>
+      <h3>📊 選手データ詳細</h3>
+      <div class="tblwrap">
+        <table id="dataTable"><thead><tr>
+          <th>枠</th><th>選手名</th><th>級</th><th>展示</th><th>全国勝率</th><th>全国2連</th>
+          <th>当地2連</th><th>平均ST</th><th>F/L</th><th>モーター2連</th><th>ボート2連</th><th>スコア</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+      <p class="hint" id="logicNote"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 鉄板レース ===== -->
+<section class="section band" id="best-sec">
+  <div class="container">
+    <div class="reveal">
+      <p class="eyebrow">TOP PICKS</p>
+      <h2>本日の鉄板レース</h2>
+      <p class="lead">全開催場・全レースをスキャンし、自信度の高い「買うべきレース」を自動で抽出します。</p>
+    </div>
+    <div class="reveal" style="text-align:center">
+      <button class="btn" id="scanBest" disabled>🔥 鉄板レースを抽出</button>
+      <div class="status" id="bestStatus"></div>
+    </div>
+    <div class="bestgrid reveal" id="bestGrid"></div>
+  </div>
+</section>
+
+<!-- ===== 結果検証 ===== -->
+<section class="section" id="backtest-sec">
+  <div class="container">
+    <div class="reveal">
+      <p class="eyebrow">BACKTEST</p>
+      <h2>結果検証</h2>
+      <p class="lead">予想ツール通りに買っていたら、収支はどうなったか。過去の実結果で確かめる。</p>
+    </div>
+    <div class="panel reveal">
+      <div style="text-align:center;margin-bottom:18px">
+        <div class="seg"><button class="on" id="modeSingle">単日</button><button id="modeRange">期間</button></div>
+      </div>
+      <div class="controls">
+        <div class="field" style="flex:0 0 160px"><label for="bFrom" id="lblFrom">日付</label><input type="date" id="bFrom"></div>
+        <div class="field hide" style="flex:0 0 160px" id="toWrap"><label for="bTo">終了日</label><input type="date" id="bTo"></div>
+        <div class="field" style="flex:0 0 116px"><label for="bBetType">舟券種</label>
+          <select id="bBetType"><option value="trifecta">三連単</option><option value="trio">三連複</option>
+            <option value="exacta">二連単</option><option value="quinella">二連複</option></select></div>
+        <div class="field" style="flex:0 0 130px"><label for="bTarget">目標合成オッズ</label>
+          <select id="bTarget"><option value="1.3">1.3倍</option><option value="2" selected>2.0倍</option>
+            <option value="3">3.0倍</option><option value="5">5.0倍</option></select></div>
+        <div class="field" style="flex:0 0 130px"><label for="bBudget">1レース投資額</label>
+          <select id="bBudget"><option value="1000">1,000円</option><option value="2000">2,000円</option>
+            <option value="3000">3,000円</option><option value="5000">5,000円</option></select></div>
+        <div class="field" style="flex:0 0 140px"><label for="bMinConf">自信度しきい値</label>
+          <select id="bMinConf"><option value="0">0（全レース）</option><option value="50">50以上</option>
+            <option value="60" selected>60以上</option><option value="70">70以上（厳選）</option></select></div>
+        <button class="btn" id="runBack">検証する</button>
+      </div>
+      <div class="status" id="bstatus">予想ツール通りに買った場合の収支を、過去の実結果で検証します。</div>
+      <div class="progress hide" id="bprog"><div></div></div>
+    </div>
+
+    <div class="panel reveal hide" id="bresult" style="margin-top:18px">
+      <h3>📈 収支サマリー</h3>
+      <div class="sumgrid" id="bsummary"></div>
+      <p class="hint" id="bsumNote"></p>
+      <h3 id="bTableTitle">🧾 レース別結果</h3>
+      <div class="tblwrap"><table id="bTable"><thead id="bThead"></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  データ提供: <a href="https://github.com/BoatraceOpenAPI" target="_blank" rel="noopener">Boatrace Open API</a>（非公式・約30分毎更新）<br>
+  予想・オッズ・自信度・期待値は統計的な「目安」であり的中や利益を保証しません。舟券は自己責任で（20歳未満の購入は禁止）。<br>
+  © 2026 KYOTEI AI — a personal analysis tool.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ───────── 定数 ─────────
+const STADIUMS = {1:"桐生",2:"戸田",3:"江戸川",4:"平和島",5:"多摩川",6:"浜名湖",7:"蒲郡",8:"常滑",
+  9:"津",10:"三国",11:"びわこ",12:"住之江",13:"尼崎",14:"鳴門",15:"丸亀",16:"児島",17:"宮島",
+  18:"徳山",19:"下関",20:"若松",21:"芦屋",22:"福岡",23:"唐津",24:"大村"};
+const CLASS = {1:"A1",2:"A2",3:"B1",4:"B2"};
+const WEATHER = {1:"晴",2:"曇",3:"雨",4:"雪",5:"霧"};
+const COURSE_BASE = {1:55,2:14,3:12,4:11,5:6,6:3};
+const RETURN_RATE = 0.75, SHARP = 7;
+const labelOf = {trifecta:"三連単",trio:"三連複",exacta:"二連単",quinella:"二連複"};
+const payoutKey = {trifecta:"trifecta",trio:"trio",exacta:"exacta",quinella:"quinella"};
+const $ = id => document.getElementById(id);
+let TODAY = null;
+
+// ───────── テーマ ─────────
+$("themeBtn").onclick = ()=>{
+  const r=document.documentElement, d=r.getAttribute("data-theme")==="dark";
+  r.setAttribute("data-theme", d?"light":"dark"); $("themeBtn").textContent = d?"🌙":"☀️";
+};
+
+// ───────── reveal ─────────
+const io = new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);} }),{threshold:.12});
+document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+
+// ───────── toast ─────────
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),1800); }
+
+// ───────── データ取得 ─────────
+async function fetchJSON(url){ const r=await fetch(url,{cache:"no-store"}); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }
+function indexByStadiumRace(arr){ const m={}; for(const x of arr){ (m[x.race_stadium_number] ??= {})[x.race_number]=x; } return m; }
+
+async function loadToday(){
+  try{
+    const [pg,pv] = await Promise.all([
+      fetchJSON("https://boatraceopenapi.github.io/programs/v2/today.json"),
+      fetchJSON("https://boatraceopenapi.github.io/previews/v2/today.json").catch(()=>({previews:[]}))
+    ]);
+    const progs = pg.programs||[];
+    if(!progs.length) throw new Error("本日の開催データがありません");
+    TODAY = { programs:indexByStadiumRace(progs), previews:indexByStadiumRace(pv.previews||[]) };
+    buildStadiumSelect();
+    $("status").textContent = `本日 (${progs[0].race_date}) の出走表を取得しました（${Object.keys(TODAY.programs).length}場開催）。`;
+    $("predict").disabled=false; $("scanBest").disabled=false;
+  }catch(e){ $("status").textContent="データ取得に失敗: "+e.message; $("status").classList.add("err"); }
+}
+function buildStadiumSelect(){
+  const sel=$("stadium"); sel.innerHTML="";
+  Object.keys(TODAY.programs).map(Number).sort((a,b)=>a-b).forEach(n=>{
+    const o=document.createElement("option");o.value=n;o.textContent=STADIUMS[n]||("場"+n);sel.appendChild(o);});
+  sel.onchange=buildRaceSelect; buildRaceSelect();
+}
+function buildRaceSelect(){
+  const st=+$("stadium").value, sel=$("race"); sel.innerHTML="";
+  Object.keys(TODAY.programs[st]).map(Number).sort((a,b)=>a-b).forEach(n=>{
+    const o=document.createElement("option");o.value=n;o.textContent=n+"R";sel.appendChild(o);});
+}
+
+// ───────── スコア計算（直前情報込み） ─────────
+const norm=(v,mn,mx)=>mx===mn?0:Math.max(0,Math.min(1,(v-mn)/(mx-mn)));
+function predict(prog, preview){
+  const boats=prog.boats.map(b=>({...b})); let hasEx=false;
+  if(preview&&preview.boats) for(const b of boats){ const pv=preview.boats[String(b.racer_boat_number)];
+    const ex=pv&&pv.racer_exhibition_time; b._ex=(ex&&ex>0)?ex:null; if(b._ex)hasEx=true;
+    b._tilt=pv?pv.racer_tilt_adjustment:null; }
+  let W={course:0.32,natWin:0.17,nat2:0.11,local2:0.09,motor:0.12,st:0.07,boat:0.05,ex:0.07};
+  if(!hasEx){ const ex=W.ex; W={...W,ex:0}; const k=1/(1-ex); for(const key in W) W[key]*=k; }
+  const rng={}, keys={natWin:"racer_national_top_1_percent",nat2:"racer_national_top_2_percent",
+    local2:"racer_local_top_2_percent",motor:"racer_assigned_motor_top_2_percent",
+    boat:"racer_assigned_boat_top_2_percent",st:"racer_average_start_timing"};
+  for(const k in keys){ const v=boats.map(b=>b[keys[k]]).filter(x=>typeof x==="number"); rng[k]=[Math.min(...v),Math.max(...v)]; }
+  if(hasEx){ const v=boats.map(b=>b._ex).filter(Boolean); rng.ex=[Math.min(...v),Math.max(...v)]; }
+  for(const b of boats){
+    const S = W.course*(COURSE_BASE[b.racer_boat_number]/55)
+      + W.natWin*norm(b.racer_national_top_1_percent,...rng.natWin)
+      + W.nat2  *norm(b.racer_national_top_2_percent,...rng.nat2)
+      + W.local2*norm(b.racer_local_top_2_percent,...rng.local2)
+      + W.motor *norm(b.racer_assigned_motor_top_2_percent,...rng.motor)
+      + W.boat  *norm(b.racer_assigned_boat_top_2_percent,...rng.boat)
+      + W.st    *(1-norm(b.racer_average_start_timing,...rng.st))
+      + (hasEx&&b._ex ? W.ex*(1-norm(b._ex,...rng.ex)) : 0);
+    b._score=Math.max(0.001, S - 0.04*(b.racer_flying_count||0) - 0.03*(b.racer_late_count||0));
+  }
+  const tot=boats.reduce((a,b)=>a+b._score,0)||1;
+  boats.forEach(b=>b._prob=b._score/tot*100);
+  boats.sort((a,b)=>b._score-a._score); boats._hasEx=hasEx; return boats;
+}
+// ───────── 確率モデル / オッズ / 自信度 ─────────
+const sumVals=o=>Object.values(o).reduce((a,b)=>a+b,0);
+function strengthMap(r){ const m={}; r.forEach(b=>m[b.racer_boat_number]=Math.exp(b._score*SHARP)); return m; }
+function pTrifecta(s,i,j,k){ const T=sumVals(s); return (s[i]/T)*(s[j]/(T-s[i]))*(s[k]/(T-s[i]-s[j])); }
+function pExacta(s,i,j){ const T=sumVals(s); return (s[i]/T)*(s[j]/(T-s[i])); }
+function pTrio(s,a,b,c){ return pTrifecta(s,a,b,c)+pTrifecta(s,a,c,b)+pTrifecta(s,b,a,c)+pTrifecta(s,b,c,a)+pTrifecta(s,c,a,b)+pTrifecta(s,c,b,a); }
+function pQuinella(s,a,b){ return pExacta(s,a,b)+pExacta(s,b,a); }
+function confidence(ranked){
+  const s=strengthMap(ranked), T=sumVals(s);
+  const ps=ranked.map(b=>s[b.racer_boat_number]/T), topProb=ps[0];
+  const H=-ps.reduce((a,p)=>a+(p>0?p*Math.log(p):0),0)/Math.log(6);
+  return Math.round(100*Math.min(1, 0.5*topProb/0.6 + 0.5*(1-H)));
+}
+function confLevel(c){ return c>=70?["lv-high","高","🟢"]:c>=50?["lv-mid","中","🟡"]:["lv-low","低","🔴"]; }
+const confColor = c=> c>=70?"var(--good)":c>=50?"var(--gold)":"var(--bad)";
+
+function genCombos(type, ranked){
+  const s=strengthMap(ranked), nums=ranked.map(b=>b.racer_boat_number), out=[];
+  const push=(c,p)=>{ p=Math.max(p,1e-9); out.push({combo:c,p,odds:RETURN_RATE/p}); };
+  if(type==="trifecta"){ for(const i of nums)for(const j of nums)for(const k of nums) if(i!=j&&i!=k&&j!=k) push(`${i}-${j}-${k}`,pTrifecta(s,i,j,k)); }
+  else if(type==="trio"){ for(let x=0;x<nums.length;x++)for(let y=x+1;y<nums.length;y++)for(let z=y+1;z<nums.length;z++){ const t=[nums[x],nums[y],nums[z]].sort((a,b)=>a-b); push(t.join("="),pTrio(s,t[0],t[1],t[2])); } }
+  else if(type==="exacta"){ for(const i of nums)for(const j of nums) if(i!=j) push(`${i}-${j}`,pExacta(s,i,j)); }
+  else if(type==="quinella"){ for(let x=0;x<nums.length;x++)for(let y=x+1;y<nums.length;y++){ const t=[nums[x],nums[y]].sort((a,b)=>a-b); push(t.join("="),pQuinella(s,t[0],t[1])); } }
+  return out.sort((a,b)=>b.p-a.p);
+}
+function buildSet(combos, target){
+  const chosen=[]; let invSum=0;
+  for(const c of combos){ const ni=invSum+1/c.odds, synth=1/ni; if(chosen.length>0&&synth<target) break; chosen.push(c); invSum=ni; }
+  return { chosen, synthOdds:1/invSum, hitRate:chosen.reduce((a,c)=>a+c.p,0) };
+}
+function allocate(chosen, budget){ const inv=chosen.map(c=>1/c.odds), tot=inv.reduce((a,b)=>a+b,0);
+  return inv.map(x=>Math.max(100,Math.round(budget*x/tot/100)*100)); }
+
+// ───────── 予想タブ ─────────
+let lastBuyText="";
+function showPredict(){
+  const st=+$("stadium").value, rc=+$("race").value;
+  const prog=TODAY.programs[st][rc], prev=(TODAY.previews[st]||{})[rc];
+  const ranked=predict(prog,prev);
+  const type=$("betType").value, target=+$("target").value, minConf=+$("minConf").value;
+  const conf=confidence(ranked), maxScore=ranked[0]._score||1;
+
+  $("raceMeta").innerHTML = `<span><b>${STADIUMS[st]}</b> ${rc}R</span><span>${prog.race_title||""} ${prog.race_subtitle||""}</span>`
+    +`<span>距離 <b>${prog.race_distance}m</b></span><span>締切 <b>${(prog.race_closed_at||"").slice(11,16)||"—"}</b></span>`;
+  $("raceCond").innerHTML = condText(prev, ranked._hasEx);
+
+  const [lvCls,lvTxt,lvIcon]=confLevel(conf);
+  $("confBox").innerHTML = `<div class="confbar"><span class="conflvl ${lvCls}">${lvIcon} 自信度 ${lvTxt}</span>`
+    +`<div class="confmeter"><div style="width:${conf}%;background:${confColor(conf)}"></div></div>`
+    +`<span class="confnum" style="color:${confColor(conf)}">${conf}</span></div>`;
+
+  const rk=$("ranking"); rk.innerHTML="";
+  ranked.forEach((b,i)=>{
+    const cls=CLASS[b.racer_class_number]||"", d=document.createElement("div"); d.className="rank";
+    d.innerHTML=`<div class="bar" style="width:${(b._score/maxScore*100).toFixed(0)}%"></div>`
+      +`<div class="pos ${i<3?'p'+(i+1):''}">${i+1}</div><div class="boat b${b.racer_boat_number}">${b.racer_boat_number}</div>`
+      +`<div class="rinfo"><div class="rname">${b.racer_name}`+(cls?`<span class="badge ${cls}">${cls}</span>`:"")+`</div>`
+      +`<div class="rsub">全国勝率 ${fmt(b.racer_national_top_1_percent)} ／ モーター2連 ${fmt(b.racer_assigned_motor_top_2_percent)}%`+(b._ex?` ／ 展示 ${b._ex.toFixed(2)}`:"")+`</div></div>`
+      +`<div class="score"><div class="num">${b._prob.toFixed(1)}<span style="font-size:.7rem">%</span></div><div class="lbl">信頼度</div></div>`;
+    rk.appendChild(d);
+  });
+
+  const skip = conf<minConf;
+  $("buySet").innerHTML="";
+  if(skip){
+    $("buySet").innerHTML = `<div class="skipbanner">⚠️ 見送り推奨：自信度 ${conf} がしきい値 ${minConf} を下回っています。`
+      +`<span>混戦で予想が割れているため購入しない判断を推奨します。参考の買い目は下にグレー表示。</span></div>`;
+    const tmp=document.createElement("div"); tmp.className="setbox dim";
+    renderBuySet(tmp,type,ranked,target,1000,true); $("buySet").appendChild(tmp);
+    $("copyBuy").classList.add("hide");
+  }else{
+    const box=document.createElement("div"); box.className="setbox";
+    renderBuySet(box,type,ranked,target,1000,true); $("buySet").appendChild(box);
+    $("copyBuy").classList.remove("hide");
+  }
+  $("buyNote").innerHTML=`「目標合成オッズ ${target}倍」を下回らない範囲で点数を増やし的中率を最大化した${labelOf[type]}セット。`
+    +`オッズ・的中率は予想確率からの<b>推定値（目安）</b>。資金配分は1,000円を均等払戻になるよう100円単位で割り振った例。`;
+
+  const tb=$("dataTable").querySelector("tbody"); tb.innerHTML="";
+  [...ranked].sort((x,y)=>x.racer_boat_number-y.racer_boat_number).forEach(b=>{
+    const cls=CLASS[b.racer_class_number]||"", tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="boat b${b.racer_boat_number}" style="margin:auto">${b.racer_boat_number}</span></td>`
+      +`<td class="name">${b.racer_name}</td><td><span class="badge ${cls}">${cls}</span></td>`
+      +`<td>${b._ex?b._ex.toFixed(2):"—"}</td><td>${fmt(b.racer_national_top_1_percent)}</td><td>${fmt(b.racer_national_top_2_percent)}%</td>`
+      +`<td>${fmt(b.racer_local_top_2_percent)}%</td><td>${b.racer_average_start_timing?.toFixed(2)??"—"}</td>`
+      +`<td>${b.racer_flying_count||0}/${b.racer_late_count||0}</td><td>${fmt(b.racer_assigned_motor_top_2_percent)}%</td>`
+      +`<td>${fmt(b.racer_assigned_boat_top_2_percent)}%</td><td style="font-weight:700;color:var(--accent)">${(b._score*100).toFixed(1)}</td>`;
+    tb.appendChild(tr);
+  });
+  $("logicNote").textContent="スコア重み: コース32% / 全国勝率17% / モーター2連12% / 全国2連11% / 当地2連9% / 平均ST7% / 展示7% / ボート2連5%（直前情報がある場合のみ展示加味、F・Lは減点）。";
+
+  // コピー用テキスト
+  const setForCopy=buildSet(genCombos(type,ranked),target);
+  lastBuyText=`${STADIUMS[st]}${rc}R ${labelOf[type]}\n`+setForCopy.chosen.map(c=>c.combo).join("\n");
+
+  $("result").classList.remove("hide"); $("result").classList.add("in");
+}
+function renderBuySet(el,type,ranked,target,budget,withStakes){
+  const combos=genCombos(type,ranked), {chosen,synthOdds,hitRate}=buildSet(combos,target);
+  const stakes=withStakes?allocate(chosen,budget):null;
+  const totalStake=stakes?stakes.reduce((a,b)=>a+b,0):chosen.length*100;
+  const ev=chosen.reduce((a,c,i)=>a+c.p*((stakes?stakes[i]:100)/100*c.odds*100),0);
+  el.innerHTML=`<div class="setstats">`
+    +`<div class="stat"><span class="k">舟券種</span><span class="v">${labelOf[type]}</span></div>`
+    +`<div class="stat"><span class="k">点数</span><span class="v">${chosen.length}点</span></div>`
+    +`<div class="stat"><span class="k">合成オッズ(目安)</span><span class="v synth">${synthOdds.toFixed(2)}倍</span></div>`
+    +`<div class="stat"><span class="k">想定的中率</span><span class="v hit">${(hitRate*100).toFixed(1)}%</span></div>`
+    +`<div class="stat"><span class="k">期待回収率(目安)</span><span class="v ev">${(ev/totalStake*100).toFixed(0)}%</span></div>`
+    +(withStakes?`<div class="stat"><span class="k">投資合計</span><span class="v">${totalStake.toLocaleString()}円</span></div>`:"")
+    +`</div><div class="combos">`+chosen.map((c,i)=>`<div class="combo"><span class="v">${c.combo}</span><span class="o">${c.odds.toFixed(1)}倍</span>`+(stakes?`<span class="stk">${stakes[i]}円</span>`:"")+`</div>`).join("")+`</div>`;
+}
+function condText(prev,hasEx){
+  if(!prev) return "🌊 直前情報：未取得";
+  const p=[]; if(prev.race_weather_number)p.push("天候 "+(WEATHER[prev.race_weather_number]||"—"));
+  if(prev.race_wind)p.push(`風 ${prev.race_wind}m`); if(prev.race_wave)p.push(`波 ${prev.race_wave}cm`);
+  if(prev.race_temperature)p.push(`気温 ${prev.race_temperature}℃`); if(prev.race_water_temperature)p.push(`水温 ${prev.race_water_temperature}℃`);
+  return (hasEx?"🌊 直前情報を反映：":"🌊 直前情報：展示前（基本データのみ）")+(p.length?" "+p.join(" / "):"");
+}
+const fmt=v=>(typeof v==="number")?v.toFixed(2):"—";
+
+$("copyBuy").onclick=()=>{ navigator.clipboard.writeText(lastBuyText).then(()=>toast("買い目をコピーしました")).catch(()=>toast("コピーに失敗しました")); };
+
+// ───────── 鉄板レース ─────────
+function scanBest(){
+  $("bestStatus").textContent="スキャン中…";
+  const list=[];
+  for(const st in TODAY.programs){
+    for(const rc in TODAY.programs[st]){
+      const prog=TODAY.programs[st][rc], prev=(TODAY.previews[st]||{})[rc];
+      const ranked=predict(prog,prev), conf=confidence(ranked);
+      const {chosen}=buildSet(genCombos("trifecta",ranked),2);
+      list.push({st:+st, rc:+rc, conf, combo:chosen[0]?.combo||"—",
+        topName:ranked[0].racer_name, close:(prog.race_closed_at||"").slice(11,16), hasEx:ranked._hasEx});
+    }
+  }
+  list.sort((a,b)=>b.conf-a.conf);
+  const top=list.slice(0,12);
+  $("bestGrid").innerHTML=top.map(r=>{
+    const [lvCls,lvTxt]=confLevel(r.conf);
+    return `<div class="bestcard"><div class="top"><span class="place">${STADIUMS[r.st]} ${r.rc}R</span><span class="time">締切 ${r.close||"—"}</span></div>`
+      +`<div class="nm">本命 ${r.topName}${r.hasEx?" ・直前反映":""}</div>`
+      +`<div class="buyline">${r.combo}</div><div class="nm">本命三連単（1点）</div>`
+      +`<div class="miniconf"><div class="m"><div style="width:${r.conf}%;background:${confColor(r.conf)}"></div></div>`
+      +`<span class="conflvl ${lvCls}" style="padding:2px 10px;font-size:.74rem">${lvTxt} ${r.conf}</span></div></div>`;
+  }).join("");
+  $("bestStatus").textContent=`全${list.length}レースをスキャンし、自信度上位12レースを表示しています。`;
+}
+$("scanBest").onclick=scanBest;
+
+// ───────── バックテスト ─────────
+function comboKey(type,places){
+  const f=places.find(p=>p.place===1)?.boat, s=places.find(p=>p.place===2)?.boat, t=places.find(p=>p.place===3)?.boat;
+  if(type==="trifecta") return (f&&s&&t)?`${f}-${s}-${t}`:null;
+  if(type==="trio") return (f&&s&&t)?[f,s,t].sort((a,b)=>a-b).join("="):null;
+  if(type==="exacta") return (f&&s)?`${f}-${s}`:null;
+  if(type==="quinella") return (f&&s)?[f,s].sort((a,b)=>a-b).join("="):null;
+  return null;
+}
+async function simulateDay(dateStr,type,target,budget,minConf){
+  const d=dateStr.replaceAll("-",""), y=d.slice(0,4);
+  const [pg,rs,pv]=await Promise.all([
+    fetchJSON(`https://boatraceopenapi.github.io/programs/v2/${y}/${d}.json`),
+    fetchJSON(`https://boatraceopenapi.github.io/results/v2/${y}/${d}.json`),
+    fetchJSON(`https://boatraceopenapi.github.io/previews/v2/${y}/${d}.json`).catch(()=>({previews:[]}))
+  ]);
+  const P=indexByStadiumRace(pg.programs||[]), V=indexByStadiumRace(pv.previews||[]);
+  const rows=[]; let totBet=0,totRet=0,hits=0,raced=0,bought=0,skipped=0;
+  for(const res of (rs.results||[])){
+    const places=res.boats.map(b=>({boat:b.racer_boat_number,place:b.racer_place_number}));
+    const winKey=comboKey(type,places), pay=(res.payouts&&res.payouts[payoutKey[type]])||[];
+    if(!winKey||!pay.length) continue;
+    const prog=(P[res.race_stadium_number]||{})[res.race_number]; if(!prog) continue; raced++;
+    const ranked=predict(prog,(V[res.race_stadium_number]||{})[res.race_number]), conf=confidence(ranked);
+    const placeStr=places.filter(p=>p.place>=1&&p.place<=3).sort((a,b)=>a.place-b.place).map(p=>p.boat).join("-");
+    if(conf<minConf){ skipped++; rows.push({st:res.race_stadium_number,r:res.race_number,conf,skip:true,place:placeStr,hit:false,bet:0,ret:0,pl:0,n:0,buy:winKey}); continue; }
+    bought++;
+    const {chosen}=buildSet(genCombos(type,ranked),target), stakes=allocate(chosen,budget), bet=stakes.reduce((a,b)=>a+b,0);
+    let ret=0,hit=false; const idx=chosen.findIndex(c=>c.combo===winKey);
+    if(idx>=0){ const pp=pay.find(p=>p.combination===winKey); ret=stakes[idx]/100*(pp?pp.payout:0); hit=ret>0; }
+    if(hit) hits++; totBet+=bet; totRet+=ret;
+    rows.push({st:res.race_stadium_number,r:res.race_number,conf,skip:false,n:chosen.length,buy:winKey,place:placeStr,hit,bet,ret,pl:ret-bet});
+  }
+  return {rows,totBet,totRet,hits,raced,bought,skipped};
+}
+function dateRange(from,to){
+  const out=[]; let d=new Date(from), end=new Date(to);
+  while(d<=end && out.length<31){ out.push(d.toISOString().slice(0,10)); d.setDate(d.getDate()+1); }
+  return out;
+}
+let rangeMode=false;
+$("modeSingle").onclick=()=>{ rangeMode=false; $("modeSingle").classList.add("on"); $("modeRange").classList.remove("on"); $("toWrap").classList.add("hide"); $("lblFrom").textContent="日付"; };
+$("modeRange").onclick=()=>{ rangeMode=true; $("modeRange").classList.add("on"); $("modeSingle").classList.remove("on"); $("toWrap").classList.remove("hide"); $("lblFrom").textContent="開始日"; };
+
+async function runBacktest(){
+  const from=$("bFrom").value; if(!from){ $("bstatus").textContent="日付を選択してください。"; $("bstatus").classList.add("err"); return; }
+  const type=$("bBetType").value, target=+$("bTarget").value, budget=+$("bBudget").value, minConf=+$("bMinConf").value;
+  const dates = rangeMode ? dateRange(from, $("bTo").value||from) : [from];
+  $("bstatus").classList.remove("err"); $("runBack").disabled=true;
+  $("bprog").classList.remove("hide"); $("bprog").firstElementChild.style.width="5%";
+  try{
+    let agg={totBet:0,totRet:0,hits:0,raced:0,bought:0,skipped:0}, allRows=[], dayRows=[];
+    for(let i=0;i<dates.length;i++){
+      $("bstatus").textContent=`データ取得中… (${i+1}/${dates.length}) ${dates[i]}`;
+      let day; try{ day=await simulateDay(dates[i],type,target,budget,minConf); }
+      catch(e){ dayRows.push({date:dates[i],err:true}); $("bprog").firstElementChild.style.width=`${(i+1)/dates.length*100}%`; continue; }
+      for(const k in agg) agg[k]+=day[k];
+      if(dates.length===1) allRows=day.rows;
+      const pl=day.totRet-day.totBet, rec=day.totBet?day.totRet/day.totBet*100:0;
+      dayRows.push({date:dates[i], bought:day.bought, skipped:day.skipped, hits:day.hits, bet:day.totBet, ret:day.totRet, pl, rec});
+      $("bprog").firstElementChild.style.width=`${(i+1)/dates.length*100}%`;
+    }
+    if(!agg.raced) throw new Error("対象期間に確定結果が見つかりません（未来日・未開催・データ未生成の可能性）。");
+    renderBacktest({dates,type,target,minConf,budget,agg,allRows,dayRows});
+    $("bstatus").textContent = `${dates.length===1?dates[0]:dates[0]+"〜"+dates[dates.length-1]}：全${agg.raced}レース中 ${agg.bought}レースを購入対象として検証（${agg.skipped}レース見送り）。`;
+  }catch(e){ $("bstatus").textContent="検証に失敗: "+e.message; $("bstatus").classList.add("err"); $("bresult").classList.add("hide"); }
+  finally{ $("runBack").disabled=false; setTimeout(()=>$("bprog").classList.add("hide"),500); }
+}
+const card=(k,v)=>`<div class="sumcard"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+function renderBacktest({dates,type,target,minConf,budget,agg,allRows,dayRows}){
+  const pl=agg.totRet-agg.totBet, rec=agg.totBet?agg.totRet/agg.totBet*100:0, hr=agg.bought?agg.hits/agg.bought*100:0;
+  $("bsummary").innerHTML=
+    card("購入レース",`${agg.bought}R<span style="font-size:.6em;color:var(--muted)"> / 全${agg.raced}R</span>`)
+    +card("見送り",`${agg.skipped}R`)
+    +card("的中",`${agg.hits}本 (${hr.toFixed(1)}%)`)
+    +card("投資総額",agg.totBet.toLocaleString()+"円")
+    +card("払戻総額",agg.totRet.toLocaleString()+"円")
+    +card("収支",`<span class="${pl>=0?'pl-pos':'pl-neg'}">${pl>=0?"+":""}${pl.toLocaleString()}円</span>`)
+    +card("回収率",`<span class="${rec>=100?'pl-pos':'pl-neg'}">${rec.toFixed(1)}%</span>`);
+  const period = dates.length===1?dates[0]:`${dates[0]}〜${dates[dates.length-1]}（${dates.length}日間）`;
+  $("bsumNote").innerHTML=`${period}・${labelOf[type]}・目標合成オッズ${target}倍・自信度${minConf}以上のみ・1レース${budget.toLocaleString()}円投資で、`
+    +`予想ツールの買い目通りに購入したと仮定した結果です。回収率100%超なら理論上プラス。`;
+
+  const thead=$("bThead"), tb=$("bTable").querySelector("tbody"); tb.innerHTML="";
+  if(dates.length===1){
+    $("bTableTitle").textContent="🧾 レース別結果";
+    thead.innerHTML=`<tr><th>場</th><th>R</th><th>自信度</th><th>買い目（点数）</th><th>着順</th><th>結果</th><th>投資</th><th>払戻</th><th>収支</th></tr>`;
+    allRows.forEach(r=>{
+      const tr=document.createElement("tr"); const [lvCls]=confLevel(r.conf);
+      if(r.skip)tr.className="skip-row"; else if(r.hit)tr.className="hit-row";
+      const cc=`<td><span class="conflvl ${lvCls}" style="padding:1px 8px;font-size:.72rem">${r.conf}</span></td>`;
+      tr.innerHTML = r.skip
+        ? `<td>${STADIUMS[r.st]||r.st}</td><td>${r.r}R</td>${cc}<td colspan="2" style="color:var(--muted)">見送り（着順 ${r.place}）</td><td>—</td><td>0</td><td>0</td><td>0</td>`
+        : `<td>${STADIUMS[r.st]||r.st}</td><td>${r.r}R</td>${cc}<td>${r.hit?`<b style="color:var(--good)">${r.buy}</b>`:"—"} (${r.n}点)</td>`
+          +`<td style="font-feature-settings:'tnum'">${r.place}</td><td>${r.hit?"🎯的中":"✕"}</td>`
+          +`<td>${r.bet.toLocaleString()}</td><td>${r.ret.toLocaleString()}</td><td class="${r.pl>=0?'pl-pos':'pl-neg'}">${r.pl>=0?"+":""}${r.pl.toLocaleString()}</td>`;
+      tb.appendChild(tr);
+    });
+  }else{
+    $("bTableTitle").textContent="🗓 日別結果";
+    thead.innerHTML=`<tr><th>日付</th><th>購入/見送り</th><th>的中</th><th>投資</th><th>払戻</th><th>収支</th><th>回収率</th></tr>`;
+    dayRows.forEach(d=>{
+      const tr=document.createElement("tr");
+      if(d.err){ tr.innerHTML=`<td>${d.date}</td><td colspan="6" style="color:var(--muted)">データなし</td>`; tb.appendChild(tr); return; }
+      tr.innerHTML=`<td>${d.date}</td><td>${d.bought} / ${d.skipped}</td><td>${d.hits}本</td>`
+        +`<td>${d.bet.toLocaleString()}</td><td>${d.ret.toLocaleString()}</td>`
+        +`<td class="${d.pl>=0?'pl-pos':'pl-neg'}">${d.pl>=0?"+":""}${d.pl.toLocaleString()}</td>`
+        +`<td class="${d.rec>=100?'pl-pos':'pl-neg'}">${d.rec.toFixed(0)}%</td>`;
+      tb.appendChild(tr);
+    });
+  }
+  $("bresult").classList.remove("hide"); $("bresult").classList.add("in");
+}
+
+// ───────── 初期化 ─────────
+$("predict").onclick=showPredict;
+$("runBack").onclick=runBacktest;
+(function(){ const d=new Date(); d.setDate(d.getDate()-1); const ds=d.toISOString().slice(0,10), max=new Date().toISOString().slice(0,10);
+  $("bFrom").value=ds; $("bFrom").max=max; $("bTo").value=ds; $("bTo").max=max; })();
+loadToday();
+</script>
+</body>
+</html>
