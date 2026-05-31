@@ -303,6 +303,7 @@
 <footer>
   データ提供: <a href="https://github.com/BoatraceOpenAPI" target="_blank" rel="noopener">Boatrace Open API</a>（非公式・約30分毎更新）<br>
   予想・オッズ・自信度・期待値は統計的な「目安」であり的中や利益を保証しません。舟券は自己責任で（20歳未満の購入は禁止）。<br>
+  直前情報は <code>beforeinfo.php</code> を同じフォルダに置くと公式サイトから最新取得（PHP対応サーバーのみ）。無い場合はOpenAPI（約30分毎）を自動使用します。<br>
   © 2026 KYOTEI AI — a personal analysis tool.
 </footer>
 
@@ -427,18 +428,43 @@ function buildSet(combos, target){
 function allocate(chosen, budget){ const inv=chosen.map(c=>1/c.odds), tot=inv.reduce((a,b)=>a+b,0);
   return inv.map(x=>Math.max(100,Math.round(budget*x/tot/100)*100)); }
 
+// ───────── 直前情報の取得（公式PHP優先・失敗時OpenAPI） ─────────
+// beforeinfo.php が同一サーバーにあれば公式の最新展示タイムを使う（30分ラグ無し）。
+// 無い/失敗した場合は OpenAPI の previews にフォールバックする。
+async function getPreview(st, rc, prog){
+  const apiPrev = (TODAY.previews[st]||{})[rc] || null;
+  try{
+    const hd = (prog.race_date||"").replaceAll("-","");
+    if(!hd) throw 0;
+    const r = await fetch(`beforeinfo.php?jcd=${st}&rno=${rc}&hd=${hd}`,{cache:"no-store"});
+    if(!r.ok) throw 0;
+    const j = await r.json();
+    if(j && j.ok && Array.isArray(j.exhibition) && j.exhibition.length===6 && j.exhibition.some(v=>v>0)){
+      const boats={}; j.exhibition.forEach((t,i)=> boats[String(i+1)]={racer_boat_number:i+1, racer_exhibition_time:t});
+      const w=j.weather||{};
+      const prev={ boats, race_wind:w.wind??null, race_wave:w.wave??null, race_weather_number:w.weather??null,
+        race_temperature:w.temperature??null, race_water_temperature:w.water_temperature??null };
+      return { prev, source:"official", at:j.fetched_at };
+    }
+  }catch(e){ /* フォールバック */ }
+  return { prev:apiPrev, source:apiPrev?"openapi":"none", at:null };
+}
+
 // ───────── 予想タブ ─────────
 let lastBuyText="";
-function showPredict(){
+async function showPredict(){
   const st=+$("stadium").value, rc=+$("race").value;
-  const prog=TODAY.programs[st][rc], prev=(TODAY.previews[st]||{})[rc];
+  const prog=TODAY.programs[st][rc];
+  $("predict").disabled=true; $("status").textContent="直前情報を確認中…";
+  const {prev, source, at} = await getPreview(st, rc, prog);
+  $("predict").disabled=false; $("status").textContent="";
   const ranked=predict(prog,prev);
   const type=$("betType").value, target=+$("target").value, minConf=+$("minConf").value;
   const conf=confidence(ranked), maxScore=ranked[0]._score||1;
 
   $("raceMeta").innerHTML = `<span><b>${STADIUMS[st]}</b> ${rc}R</span><span>${prog.race_title||""} ${prog.race_subtitle||""}</span>`
     +`<span>距離 <b>${prog.race_distance}m</b></span><span>締切 <b>${(prog.race_closed_at||"").slice(11,16)||"—"}</b></span>`;
-  $("raceCond").innerHTML = condText(prev, ranked._hasEx);
+  $("raceCond").innerHTML = condText(prev, ranked._hasEx, source, at);
 
   const [lvCls,lvTxt,lvIcon]=confLevel(conf);
   $("confBox").innerHTML = `<div class="confbar"><span class="conflvl ${lvCls}">${lvIcon} 自信度 ${lvTxt}</span>`
@@ -505,12 +531,16 @@ function renderBuySet(el,type,ranked,target,budget,withStakes){
     +(withStakes?`<div class="stat"><span class="k">投資合計</span><span class="v">${totalStake.toLocaleString()}円</span></div>`:"")
     +`</div><div class="combos">`+chosen.map((c,i)=>`<div class="combo"><span class="v">${c.combo}</span><span class="o">${c.odds.toFixed(1)}倍</span>`+(stakes?`<span class="stk">${stakes[i]}円</span>`:"")+`</div>`).join("")+`</div>`;
 }
-function condText(prev,hasEx){
+function condText(prev,hasEx,source,at){
   if(!prev) return "🌊 直前情報：未取得";
   const p=[]; if(prev.race_weather_number)p.push("天候 "+(WEATHER[prev.race_weather_number]||"—"));
   if(prev.race_wind)p.push(`風 ${prev.race_wind}m`); if(prev.race_wave)p.push(`波 ${prev.race_wave}cm`);
   if(prev.race_temperature)p.push(`気温 ${prev.race_temperature}℃`); if(prev.race_water_temperature)p.push(`水温 ${prev.race_water_temperature}℃`);
-  return (hasEx?"🌊 直前情報を反映：":"🌊 直前情報：展示前（基本データのみ）")+(p.length?" "+p.join(" / "):"");
+  let head;
+  if(!hasEx) head="🌊 直前情報：展示前（基本データのみ）";
+  else if(source==="official") head=`🌊 公式直前データを反映（取得 ${at||"--:--"} ・最新）：`;
+  else head="🌊 直前情報を反映（OpenAPI・約30分毎更新）：";
+  return head+(p.length?" "+p.join(" / "):"");
 }
 const fmt=v=>(typeof v==="number")?v.toFixed(2):"—";
 
